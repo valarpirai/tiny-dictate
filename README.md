@@ -76,3 +76,13 @@ cargo test -- --ignored recognizes   # recognizes speech made by the system voic
 ```
 
 Design: `docs/superpowers/specs/2026-12-30-dictation-app-design.md`
+
+## Credits
+
+Speech recognition is [tinyasr](https://github.com/dkaraush/tinyasr) by
+[dkaraush](https://github.com/dkaraush). This app uses its library, copied into
+`vendor/tinyasr`, and its models. Both are licensed under Apache 2.0.
+
+As tinyasr states, its models were trained mainly on
+[YODAS v3](https://huggingface.co/datasets/espnet/yodas3) (CC BY 3.0), and voice
+detection uses [Silero VAD](https://github.com/snakers4/silero-vad) (MIT).
