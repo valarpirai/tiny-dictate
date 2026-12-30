@@ -711,29 +711,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "dictate"
-version = "0.1.0"
-dependencies = [
- "block2",
- "core-foundation",
- "core-graphics",
- "cpal",
- "flate2",
- "objc2",
- "objc2-app-kit",
- "objc2-foundation",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "tauri",
- "tauri-build",
- "tauri-plugin-global-shortcut",
- "tinyasr",
- "ureq",
-]
-
-[[package]]
 name = "digest"
 version = "0.10.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4133,6 +4110,29 @@ dependencies = [
 [[package]]
 name = "tinyasr"
 version = "0.1.0"
+
+[[package]]
+name = "tinydictate"
+version = "0.1.0"
+dependencies = [
+ "block2",
+ "core-foundation",
+ "core-graphics",
+ "cpal",
+ "flate2",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-global-shortcut",
+ "tinyasr",
+ "ureq",
+]
 
 [[package]]
 name = "tinystr"

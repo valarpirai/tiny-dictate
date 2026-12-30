@@ -1,4 +1,4 @@
-# Dictation app for macOS: design
+# tinydictate: a dictation app for macOS
 
 This app turns speech into text and pastes it where you are working.
 It runs on your Mac. A small floating icon shows when it listens.
@@ -33,7 +33,7 @@ Speech recognition stays on the machine.
 ## Constraints
 
 - Rust and Tauri.
-- One self-contained binary. `Dictate.app` wraps it for macOS permissions.
+- One self-contained binary. `tinydictate.app` wraps it for macOS permissions.
 - macOS on Apple silicon. *(My call.)*
 - tinyasr does speech recognition. It is Apache-2.0 licensed.
 - One language per dictation. tinyasr cannot mix them.
@@ -67,7 +67,7 @@ You picked A.
 - Click starts. Click again stops.
 - The bars move with your voice.
 - A label beside the icon shows the status: Listening, Finishing, Pasted,
-  Copied (not pasted), Skipped (password field) or an error.
+  Copied (not pasted), Skipped (password field), Cancelled or an error.
 - While listening, the label also shows the latest words. *(My call.)*
 - The label hides a moment after the dictation ends. *(My call.)*
 - An error turns the icon red.
@@ -108,6 +108,9 @@ Start or stop, pick language, open History, open Settings, quit.
 7. Rust saves the clipboard, sets the text, sends Cmd+V and restores the clipboard.
 
 The text goes to the app that is in front when you stop.
+
+**Esc** while listening or finishing cancels: no paste, no history row. Esc still
+reaches the app in front. It needs Accessibility.
 "Pasted" means Cmd+V was sent. The app cannot tell whether a text field took it.
 If none did, copy the text from History. *(My call.)*
 

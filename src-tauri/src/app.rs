@@ -185,7 +185,7 @@ fn show_main(app: &AppHandle, tab: &str) {
         }
         None => {
             let url = WebviewUrl::App(format!("main.html#{tab}").into());
-            let Ok(w) = WebviewWindowBuilder::new(app, "main", url).title("Dictate").inner_size(720.0, 620.0).build()
+            let Ok(w) = WebviewWindowBuilder::new(app, "main", url).title("tinydictate").inner_size(720.0, 620.0).build()
             else {
                 return;
             };
@@ -217,7 +217,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
             &MenuItem::with_id(app, "history", "History", true, None::<&str>)?,
             &MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?,
             &PredefinedMenuItem::separator(app)?,
-            &MenuItem::with_id(app, "quit", "Quit Dictate", true, None::<&str>)?,
+            &MenuItem::with_id(app, "quit", "Quit tinydictate", true, None::<&str>)?,
         ],
     )
 }
@@ -245,7 +245,7 @@ fn on_menu(app: &AppHandle, id: &str) {
 /** Creates the floating icon. @param app the app @param at saved position in pixels */
 fn overlay(app: &AppHandle, at: Option<(i32, i32)>) -> tauri::Result<()> {
     let window = WebviewWindowBuilder::new(app, "overlay", WebviewUrl::App("overlay.html".into()))
-        .title("Dictate")
+        .title("tinydictate")
         .inner_size(ICON_SIZE.0, ICON_SIZE.1)
         .decorations(false)
         .transparent(true)
@@ -282,20 +282,24 @@ fn overlay(app: &AppHandle, at: Option<(i32, i32)>) -> tauri::Result<()> {
     Ok(())
 }
 
-/** Waits for Accessibility, without which other apps' keys cannot be seen, then watches right Option. */
+/** Waits for Accessibility, without which other apps' keys cannot be seen, then watches right Option and Esc. */
 fn watch_keys(app: AppHandle) {
     std::thread::spawn(move || {
         while !macos::trusted(false) {
             std::thread::sleep(Duration::from_secs(1));
         }
-        let handle = app.clone();
+        let (tap, escape) = (app.clone(), app.clone());
         let _ = app.run_on_main_thread(move || {
-            macos::watch_right_option(move || {
-                let s = handle.state::<Shared>();
-                if s.settings.lock().unwrap().hotkey == RIGHT_OPTION {
-                    let _ = s.tx.send(Msg::Toggle);
-                }
-            });
+            macos::watch_keys(
+                move || {
+                    let s = tap.state::<Shared>();
+                    if s.settings.lock().unwrap().hotkey == RIGHT_OPTION {
+                        let _ = s.tx.send(Msg::Toggle);
+                    }
+                },
+                // The worker ignores it unless a dictation is running.
+                move || drop(escape.state::<Shared>().tx.send(Msg::Cancel)),
+            );
         });
     });
 }

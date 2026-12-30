@@ -1,4 +1,4 @@
-# Dictate
+# tinydictate
 
 This app turns speech into text on your Mac and pastes it where you are working.
 It is one binary. The English model is inside it.
@@ -9,22 +9,22 @@ You need Rust 1.91 or newer and the Xcode command line tools.
 
 ```sh
 ./bundle.sh
-open dist/Dictate.app
+open dist/tinydictate.app
 ```
 
 The first build downloads the built-in model (about 35 MB).
-The bare binary is `src-tauri/target/release/dictate`. Run it from a terminal and
-macOS gives the permissions to the terminal. Use the app to give them to Dictate.
+The bare binary is `src-tauri/target/release/tinydictate`. Run it from a terminal and
+macOS gives the permissions to the terminal. Use the app to give them to tinydictate.
 
 ## Keep permissions across rebuilds
 
 macOS ties permissions to the signature. Without a certificate, each rebuild loses them.
 
 1. Open Keychain Access, then Certificate Assistant, then Create a Certificate.
-2. Name it `Dictate Local`. Type: Self Signed Root. Certificate type: Code Signing.
-3. Build with `SIGN_IDENTITY="Dictate Local" ./bundle.sh`.
+2. Name it `tinydictate Local`. Type: Self Signed Root. Certificate type: Code Signing.
+3. Build with `SIGN_IDENTITY="tinydictate Local" ./bundle.sh`.
 
-After a rebuild without it, remove Dictate from the Accessibility list and add it again.
+After a rebuild without it, remove tinydictate from the Accessibility list and add it again.
 
 ## Permissions
 
@@ -34,14 +34,26 @@ After a rebuild without it, remove Dictate from the Accessibility list and add i
 ## Use
 
 - Tap **right Option** to start. Tap again to stop. Or click the floating icon.
+- Press **Esc** while listening or finishing to cancel. Nothing is pasted or saved.
 - Drag the icon to move it.
 - The menu bar icon opens History and Settings.
 - Settings downloads and deletes language models and picks the default language.
 
 ## Where things are kept
 
-`~/Library/Application Support/dev.local.dictate` holds models, settings and history.
+`~/Library/Application Support/dev.local.tinydictate` holds models, settings and history.
 History is not encrypted. Audio is never saved.
+
+## Change the window theme
+
+The History and Settings window uses Tailwind. Edit `styles/main.css`, then:
+
+```sh
+npm install
+npm run css
+```
+
+This writes `ui/main.css`, which is committed. A normal build does not need Node.
 
 ## Test
 

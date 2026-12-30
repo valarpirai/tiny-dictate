@@ -1,10 +1,10 @@
 [package]
-name = "dictate"
+name = "tinydictate"
 version = "0.1.0"
 edition = "2024"
 
 [lib]
-name = "dictate_lib"
+name = "tinydictate_lib"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

@@ -1,0 +1,38 @@
+/* Theme of the History and Settings window. Build with: npm run css */
+@import "tailwindcss" source(none);
+@source "../ui/main.html";
+@source "../ui/main.js";
+
+@layer base {
+  :root { color-scheme: light dark; }
+  body { @apply bg-slate-50 px-6 pb-8 font-sans text-sm text-slate-900 dark:bg-slate-900 dark:text-slate-100; }
+  button {
+    @apply cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium shadow-sm
+      hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-500
+      dark:border-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700;
+  }
+  input, select, textarea {
+    @apply rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-2 focus:outline-blue-500
+      dark:border-slate-600 dark:bg-slate-800;
+  }
+  h2 { @apply mt-8 text-base font-semibold; }
+}
+
+@layer components {
+  nav { @apply sticky top-0 z-10 flex gap-1 border-b border-slate-200 bg-slate-50 py-3 dark:border-slate-700 dark:bg-slate-900; }
+  nav button { @apply border-transparent bg-transparent shadow-none dark:border-transparent dark:bg-transparent; }
+  nav button.active { @apply bg-blue-600 text-white hover:bg-blue-600 dark:bg-blue-600 dark:hover:bg-blue-600; }
+  section { @apply hidden scroll-mt-20 pt-4; }
+  section.active { @apply block; }
+  label { @apply mb-4 block font-medium; }
+  label > select, label > textarea, label > .row { @apply mt-1 flex w-full font-normal; }
+  .row { @apply flex gap-2; }
+  #search { @apply flex-1; }
+  ul { @apply mt-3 overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800; }
+  li { @apply flex items-start gap-3 border-t border-slate-200 px-4 py-3 first:border-t-0 dark:border-slate-700; }
+  li > div { @apply min-w-0 flex-1; }
+  li p { @apply mt-1 whitespace-pre-wrap wrap-anywhere select-text; }
+  .hint, small { @apply text-xs text-slate-500 dark:text-slate-400; }
+  .warning { @apply mb-4 rounded-lg border border-amber-400 bg-amber-50 p-3 text-amber-900 dark:bg-amber-950 dark:text-amber-200; }
+  #message { @apply mt-3 text-red-600 dark:text-red-400; }
+}

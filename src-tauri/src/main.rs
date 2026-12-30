@@ -1,3 +1,3 @@
 fn main() {
-    dictate_lib::run()
+    tinydictate_lib::run()
 }

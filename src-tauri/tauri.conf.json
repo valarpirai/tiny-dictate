@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Dictate",
+  "productName": "tinydictate",
   "version": "0.1.0",
-  "identifier": "dev.local.dictate",
+  "identifier": "dev.local.tinydictate",
   "build": {
     "frontendDist": "../ui"
   },

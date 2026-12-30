@@ -17,6 +17,8 @@ const PASTE_WAIT: Duration = Duration::from_millis(500);
 
 pub enum Msg {
     Toggle,
+    /** Esc: throw the current dictation away. */
+    Cancel,
     Audio(Vec<f32>),
     MicLost,
     Preload,
@@ -25,7 +27,7 @@ pub enum Msg {
 /** What the label shows. */
 #[derive(Clone, Debug, Serialize)]
 pub struct Status {
-    /** idle, listening, finishing, pasted, copied, skipped or error. */
+    /** idle, listening, finishing, pasted, copied, skipped, cancelled or error. */
     pub state: &'static str,
     pub text: String,
     /** Loudness from 0 to 1. */
@@ -48,6 +50,24 @@ pub fn decide(text: &str, secure: bool, trusted: bool) -> Outcome {
         (_, _, false) => Outcome::CopyOnly,
         _ => Outcome::Paste,
     }
+}
+
+/**
+ * Looks for a cancel among the messages that arrived while the worker was busy. The rest are queued again.
+ * @param rx the message queue @param tx its sender @return true if a cancel was waiting
+ */
+fn cancel_queued(rx: &Receiver<Msg>, tx: &Sender<Msg>) -> bool {
+    let waiting: Vec<Msg> = rx.try_iter().collect();
+    let mut cancelled = false;
+    for msg in waiting {
+        match msg {
+            Msg::Cancel => cancelled = true,
+            // Audio belongs to the dictation that just ended.
+            Msg::Audio(_) | Msg::MicLost => {}
+            other => drop(tx.send(other)),
+        }
+    }
+    cancelled
 }
 
 pub struct Worker {
@@ -117,12 +137,20 @@ impl Worker {
                     self.show("listening", transcript.preview(), (level * 8.0).min(1.0));
                 }
                 Msg::Toggle | Msg::MicLost => break,
+                Msg::Cancel => {
+                    self.show("cancelled", "", 0.0);
+                    return Ok(());
+                }
                 Msg::Preload => {}
             }
         }
         drop(stream);
         self.show("finishing", "", 0.0);
         session.finish().into_iter().for_each(|e| transcript.apply(e));
+        if cancel_queued(rx, &self.tx) {
+            self.show("cancelled", "", 0.0);
+            return Ok(());
+        }
         self.deliver(transcript.text(), &settings.language)
     }
 
@@ -168,6 +196,19 @@ impl Worker {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn escape_cancels_and_other_queued_messages_are_kept() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        tx.send(Msg::Toggle).unwrap();
+        assert!(!cancel_queued(&rx, &tx));
+        assert!(matches!(rx.try_recv(), Ok(Msg::Toggle)));
+        tx.send(Msg::Cancel).unwrap();
+        tx.send(Msg::Toggle).unwrap();
+        assert!(cancel_queued(&rx, &tx));
+        assert!(matches!(rx.try_recv(), Ok(Msg::Toggle)));
+        assert!(rx.try_recv().is_err());
+    }
 
     #[test]
     fn nothing_said_or_a_password_field_delivers_nothing() {

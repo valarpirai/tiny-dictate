@@ -26,6 +26,7 @@ const RIGHT_OPTION_KEY: u16 = 61;
 const LEFT_OPTION_BIT: usize = 0x20;
 const RIGHT_OPTION_BIT: usize = 0x40;
 const V_KEY: u16 = 9;
+const ESCAPE_KEY: u16 = 53;
 
 #[link(name = "Carbon", kind = "framework")]
 unsafe extern "C" {
@@ -166,14 +167,17 @@ fn classify(event: &NSEvent) -> Key {
 }
 
 /**
- * Calls back on each tap of right Option. Must run on the main thread, once.
+ * Calls back on each tap of right Option and each press of Esc. Must run on the main thread, once.
  * Other apps' keys are only seen once Accessibility is granted.
- * @param on_tap the callback
+ * @param on_tap called for a tap @param on_escape called for Esc, which still reaches the front app
  */
-pub fn watch_right_option(on_tap: impl Fn() + 'static) {
+pub fn watch_keys(on_tap: impl Fn() + 'static, on_escape: impl Fn() + 'static) {
     let detector = Rc::new(RefCell::new(TapDetector::default()));
     let on_tap = Rc::new(on_tap);
     let feed = Rc::new(move |event: &NSEvent| {
+        if event.r#type() == NSEventType::KeyDown && event.keyCode() == ESCAPE_KEY {
+            on_escape();
+        }
         if detector.borrow_mut().feed(classify(event)) {
             on_tap();
         }
