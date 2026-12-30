@@ -1,0 +1,180 @@
+//! The worker thread that records, recognizes and delivers one dictation at a time.
+
+use crate::history::{Entry, History};
+use crate::settings::Settings;
+use crate::transcript::Transcript;
+use crate::{audio, macos, recognizer};
+use objc2_app_kit::NSPasteboard;
+use serde::Serialize;
+use std::path::PathBuf;
+use std::sync::mpsc::{Receiver, Sender};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tinyasr::{DEFAULT_CONTEXT_SCORE, Models, Session};
+
+/** Time the front app gets to read the clipboard before it is restored. */
+const PASTE_WAIT: Duration = Duration::from_millis(500);
+
+pub enum Msg {
+    Toggle,
+    Audio(Vec<f32>),
+    MicLost,
+    Preload,
+}
+
+/** What the label shows. */
+#[derive(Clone, Debug, Serialize)]
+pub struct Status {
+    /** idle, listening, finishing, pasted, copied, skipped or error. */
+    pub state: &'static str,
+    pub text: String,
+    /** Loudness from 0 to 1. */
+    pub level: f32,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Outcome {
+    Nothing,
+    SkipSecure,
+    CopyOnly,
+    Paste,
+}
+
+/** @param text the transcript @param secure secure input is on @param trusted Accessibility granted */
+pub fn decide(text: &str, secure: bool, trusted: bool) -> Outcome {
+    match (text.is_empty(), secure, trusted) {
+        (true, _, _) => Outcome::Nothing,
+        (_, true, _) => Outcome::SkipSecure,
+        (_, _, false) => Outcome::CopyOnly,
+        _ => Outcome::Paste,
+    }
+}
+
+pub struct Worker {
+    pub dir: PathBuf,
+    pub settings: Arc<Mutex<Settings>>,
+    pub history: Arc<Mutex<History>>,
+    pub tx: Sender<Msg>,
+    pub status: Box<dyn Fn(Status) + Send>,
+}
+
+impl Worker {
+    /** Serves messages until the app quits. @param rx the message queue */
+    pub fn run(self, rx: Receiver<Msg>) {
+        let mut cache: Option<(String, Models)> = None;
+        for msg in &rx {
+            objc2::rc::autoreleasepool(|_| match msg {
+                Msg::Toggle => {
+                    if let Err(e) = self.dictate(&rx, &mut cache) {
+                        self.show("error", e, 0.0);
+                    }
+                }
+                Msg::Preload => {
+                    let lang = self.settings.lock().unwrap().language.clone();
+                    let _ = self.load(&lang, &mut cache);
+                }
+                _ => {}
+            });
+        }
+    }
+
+    fn show(&self, state: &'static str, text: impl Into<String>, level: f32) {
+        (self.status)(Status { state, text: text.into(), level })
+    }
+
+    /** @param lang a language code @param cache the last loaded models @return the models for lang */
+    fn load<'a>(&self, lang: &str, cache: &'a mut Option<(String, Models)>) -> Result<&'a Models, String> {
+        if cache.as_ref().is_none_or(|c| c.0 != lang) {
+            *cache = None;
+            *cache = Some((lang.to_string(), recognizer::load(&self.dir.join("models"), lang)?));
+        }
+        Ok(&cache.as_ref().unwrap().1)
+    }
+
+    /** Records until the next toggle, then delivers the text. */
+    fn dictate(&self, rx: &Receiver<Msg>, cache: &mut Option<(String, Models)>) -> Result<(), String> {
+        let settings = self.settings.lock().unwrap().clone();
+        if macos::mic_denied() {
+            return Err("Allow the microphone in System Settings, Privacy".into());
+        }
+        if crate::models::ready(&self.dir.join("models"), &settings.language).is_none() {
+            return Err("Download the language model in Settings first".into());
+        }
+        // The mic starts before the models load, so the first words are kept in the queue.
+        let stream = audio::record(&settings.microphone, self.tx.clone())?;
+        self.show("listening", "", 0.0);
+        let models = self.load(&settings.language, cache)?;
+        let mut session = Session::new(models, &settings.language, Default::default())?;
+        let words: Vec<&str> = settings.custom_words.lines().map(str::trim).filter(|w| !w.is_empty()).collect();
+        session.set_context_phrases(&words, DEFAULT_CONTEXT_SCORE);
+
+        let mut transcript = Transcript::default();
+        for msg in rx {
+            match msg {
+                Msg::Audio(pcm) => {
+                    let level = (pcm.iter().map(|s| s * s).sum::<f32>() / pcm.len().max(1) as f32).sqrt();
+                    session.push(&pcm).into_iter().for_each(|e| transcript.apply(e));
+                    self.show("listening", transcript.preview(), (level * 8.0).min(1.0));
+                }
+                Msg::Toggle | Msg::MicLost => break,
+                Msg::Preload => {}
+            }
+        }
+        drop(stream);
+        self.show("finishing", "", 0.0);
+        session.finish().into_iter().for_each(|e| transcript.apply(e));
+        self.deliver(transcript.text(), &settings.language)
+    }
+
+    /** Pastes or copies the text and records it. @param text the transcript @param language its code */
+    fn deliver(&self, text: String, language: &str) -> Result<(), String> {
+        let outcome = decide(&text, macos::secure_input(), macos::trusted(false));
+        let pasted = match outcome {
+            Outcome::Nothing => {
+                self.show("idle", "", 0.0);
+                return Ok(());
+            }
+            Outcome::SkipSecure => {
+                self.show("skipped", "Password field", 0.0);
+                return Ok(());
+            }
+            Outcome::CopyOnly => false,
+            Outcome::Paste => true,
+        };
+        let (app, title) = macos::front_app();
+        let entry =
+            Entry { app, title, language: language.into(), text: text.clone(), pasted, ..Default::default() };
+        let saved = self.history.lock().unwrap().add(&entry);
+
+        let pb = NSPasteboard::generalPasteboard();
+        if pasted {
+            let before = macos::save_clipboard(&pb);
+            let ours = macos::write_clipboard(&pb, &text);
+            macos::send_paste()?;
+            std::thread::sleep(PASTE_WAIT);
+            macos::restore_clipboard(&pb, before, ours);
+        } else {
+            macos::write_clipboard(&pb, &text);
+        }
+        saved.map_err(|e| format!("could not save history: {e}"))?;
+        match pasted {
+            true => self.show("pasted", "", 0.0),
+            false => self.show("copied", "Allow Accessibility to paste", 0.0),
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nothing_said_or_a_password_field_delivers_nothing() {
+        assert_eq!(decide("", false, true), Outcome::Nothing);
+        assert_eq!(decide("secret", true, true), Outcome::SkipSecure);
+        assert_eq!(decide("secret", true, false), Outcome::SkipSecure);
+        assert_eq!(decide("hi", false, false), Outcome::CopyOnly);
+        assert_eq!(decide("hi", false, true), Outcome::Paste);
+    }
+}

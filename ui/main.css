@@ -1,0 +1,18 @@
+:root { color-scheme: light dark; }
+body { font: 14px -apple-system, sans-serif; margin: 0 20px 20px; }
+nav { position: sticky; top: 0; background: Canvas; padding: 12px 0; display: flex; gap: 8px; }
+nav button.active { font-weight: 600; text-decoration: underline; }
+section { display: none; }
+section.active { display: block; }
+label { display: block; margin: 0 0 14px; }
+label select, label textarea, label > .row { display: flex; margin-top: 4px; width: 100%; }
+.row { display: flex; gap: 8px; }
+#search { flex: 1; }
+ul { list-style: none; padding: 0; }
+li { border-top: 1px solid #8884; padding: 10px 0; display: flex; gap: 12px; align-items: flex-start; }
+li > div { flex: 1; min-width: 0; }
+li p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.hint, small { opacity: .65; }
+.warning { border: 1px solid #d97706; border-radius: 8px; padding: 10px; margin-bottom: 14px; }
+#message { color: #dc2626; }
+textarea { box-sizing: border-box; }
