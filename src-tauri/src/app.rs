@@ -21,6 +21,8 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 const ICON_SIZE: (f64, f64) = (72.0, 72.0);
 const LABEL_SIZE: (f64, f64) = (460.0, 72.0);
+/** How often old history is cleared while the app sits idle. */
+const EXPIRE_EVERY: Duration = Duration::from_secs(60 * 60);
 
 struct Shared {
     dir: PathBuf,
@@ -322,6 +324,13 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     }
     let settings = Arc::new(Mutex::new(loaded.clone()));
     let history = Arc::new(Mutex::new(History::open(&dir.join("history.db"))?));
+    let idle = history.clone();
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(EXPIRE_EVERY);
+            idle.lock().unwrap().expire();
+        }
+    });
     let (tx, rx) = std::sync::mpsc::channel();
     app.manage(Shared {
         dir: dir.clone(),

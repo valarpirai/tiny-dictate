@@ -36,19 +36,21 @@ impl History {
                 text TEXT NOT NULL, pasted INTEGER NOT NULL)",
         )?;
         let history = History(c);
-        history.expire()?;
+        history.expire();
         Ok(history)
     }
 
-    /** Clears rows past their age. Runs on every open, add and list, as the app can stay open for weeks. */
-    fn expire(&self) -> rusqlite::Result<()> {
+    /** Clears rows past their age. A failure is logged and does not stop the caller. */
+    pub fn expire(&self) {
         let sql = "DELETE FROM entry WHERE time < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?1)";
-        self.0.execute(sql, [KEEP]).map(drop)
+        if let Err(e) = self.0.execute(sql, [KEEP]) {
+            eprintln!("could not clear old history: {e}");
+        }
     }
 
     /** @param e the row to add; id and time are set by the database */
     pub fn add(&self, e: &Entry) -> rusqlite::Result<()> {
-        self.expire()?;
+        self.expire();
         self.0.execute(
             "INSERT INTO entry (app, title, language, text, pasted) VALUES (?1, ?2, ?3, ?4, ?5)",
             params![e.app, e.title, e.language, e.text, e.pasted],
@@ -58,7 +60,7 @@ impl History {
 
     /** @param query text to find in the dictation, app or title; empty for all @return newest first */
     pub fn list(&self, query: &str) -> rusqlite::Result<Vec<Entry>> {
-        self.expire()?;
+        self.expire();
         let mut s = self.0.prepare(
             "SELECT id, time, app, title, language, text, pasted FROM entry
              WHERE ?1 = '' OR instr(lower(text), lower(?1)) OR instr(lower(app), lower(?1))
@@ -126,6 +128,18 @@ mod tests {
         }
         let left = h.list("").unwrap();
         assert_eq!((left.len(), left[0].text.as_str()), (1, "-29 days"));
+    }
+
+    #[test]
+    fn a_failed_cleanup_does_not_block_adding_or_listing() {
+        let h = History::open(Path::new(":memory:")).unwrap();
+        h.0.execute_batch(
+            "INSERT INTO entry (time, app, title, language, text, pasted) VALUES ('2000-01-01T00:00:00Z', 'A', '', 'en', 'old', 1);
+             CREATE TRIGGER stuck BEFORE DELETE ON entry BEGIN SELECT RAISE(ABORT, 'stuck'); END;",
+        )
+        .unwrap();
+        h.add(&entry("A", "new")).unwrap();
+        assert_eq!(h.list("").unwrap().len(), 2);
     }
 
     #[test]

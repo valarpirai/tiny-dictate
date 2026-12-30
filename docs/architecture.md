@@ -51,6 +51,7 @@ The pages are in `ui/`. `overlay.*` is the floating icon and label.
 - **Main thread:** Tauri, windows, menu and key monitors.
 - **Dictation worker:** the mic stream, models and session.
 - **Audio callback:** resamples each chunk and sends it to the worker.
+- **History cleanup:** clears old rows every hour.
 - **Short-lived:** model downloads, and the wait for Accessibility.
 
 The worker owns the models because a tinyasr `Session` borrows them.
