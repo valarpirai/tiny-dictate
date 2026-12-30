@@ -8,9 +8,8 @@ It records, recognizes on the machine and pastes into the front app.
 ## Commands
 
 ```sh
-./bundle.sh                      # release build, wrapped in dist/TinyDictate.app
+SIGN_IDENTITY="TinyDictate Local" ./bundle.sh   # release build in dist/TinyDictate.app
 open dist/TinyDictate.app
-SIGN_IDENTITY="TinyDictate Local" ./bundle.sh   # keeps macOS permissions across rebuilds
 
 cd src-tauri                     # all cargo commands run here
 cargo test
@@ -27,6 +26,9 @@ Ignored tests need real models:
 cargo test -- --ignored recognizes   # end to end on speech from `say`
 TINYASR_MODELS=<folder of .gz models> cargo test -- --ignored every_language_exists
 ```
+
+Always sign with that certificate (README, Build). An unsigned rebuild loses the
+Accessibility permission and pasting stops.
 
 Do not run `cargo fmt` on the whole tree. The code is not rustfmt formatted.
 

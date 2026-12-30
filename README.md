@@ -7,24 +7,36 @@ It is one binary. The English model is inside it.
 
 You need Rust 1.91 or newer and the Xcode command line tools.
 
+### 1. Create a signing certificate (once)
+
+macOS ties permissions to the app's signature. Without a certificate, every
+rebuild loses them and pasting stops working.
+
+1. Open Keychain Access, then Certificate Assistant, then Create a Certificate.
+2. Name it `TinyDictate Local`. Type: Self Signed Root. Certificate type: Code Signing.
+
+### 2. Build and open
+
 ```sh
-./bundle.sh
+SIGN_IDENTITY="TinyDictate Local" ./bundle.sh
 open dist/TinyDictate.app
 ```
+
+Sign every build this way. Grant the permissions once after the first signed build.
 
 The first build downloads the built-in model (about 35 MB).
 The bare binary is `src-tauri/target/release/tinydictate`. Run it from a terminal and
 macOS gives the permissions to the terminal. Use the app to give them to TinyDictate.
 
-## Keep permissions across rebuilds
+### If pasting stops after a rebuild
 
-macOS ties permissions to the signature. Without a certificate, each rebuild loses them.
+The build was not signed with the certificate. Quit the app, then:
 
-1. Open Keychain Access, then Certificate Assistant, then Create a Certificate.
-2. Name it `TinyDictate Local`. Type: Self Signed Root. Certificate type: Code Signing.
-3. Build with `SIGN_IDENTITY="TinyDictate Local" ./bundle.sh`.
+```sh
+tccutil reset Accessibility dev.local.tinydictate
+```
 
-After a rebuild without it, remove TinyDictate from the Accessibility list and add it again.
+Open the app and turn it on again under Privacy and Security, Accessibility.
 
 ## Permissions
 
