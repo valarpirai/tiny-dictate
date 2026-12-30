@@ -7,21 +7,32 @@ This page says what each part does and how they talk.
 ## The picture
 
 ```
-  right Option / hotkey   floating icon   menu            Esc
-            \                  |           /               |
-             +----------- Msg channel ----+----------------+
-                               |
-                        dictation worker  (one thread)
-                               |
-      microphone -> resample -> tinyasr Session -> transcript
-                               |
-                             deliver
-                   /           |            \
-              history      clipboard      Cmd+V
-             (SQLite)     save, restore   front app
+┌────────────────────────── INPUT ──────────────────────────┐
+│  Right Option / hotkey    Floating icon    Menu    Esc    │
+└────────────────────────────┬──────────────────────────────┘
+                             │  Msg channel
+                             ▼
+┌───────────── DICTATION WORKER (one thread) ───────────────┐
+│                                                           │
+│   Microphone ──▶ Resample ──▶ tinyasr ──▶ Transcript      │
+│                  16 kHz       Session         │           │
+│                                               ▼           │
+│                                            Deliver        │
+└───────┬──────────────────────┬────────────────┬───────────┘
+        │                      │                │
+        ▼                      ▼                ▼
+┌───────────────┐      ┌───────────────┐  ┌───────────────┐
+│    History    │      │   Clipboard   │  │   Front app   │
+│    SQLite     │      │ save, restore │  │     Cmd+V     │
+└───────────────┘      └───────────────┘  └───────────────┘
+```
 
-  worker -- Status --> overlay window
-  History and Settings window -- commands --> app.rs
+The windows talk to Rust like this:
+
+```
+Worker ───────────── Status ─────────────▶ Floating icon and label
+History and Settings window ── commands ──▶ app.rs
+History and Settings window ◀── events ──── app.rs
 ```
 
 ## Parts
