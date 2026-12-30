@@ -162,7 +162,7 @@ mod tests {
 
     #[test]
     fn a_damaged_or_partial_download_is_rejected_and_leaves_nothing() {
-        let dir = std::env::temp_dir().join(format!("dictate-models-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("TinyDictate-models-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let good = gz(b"model");
         let sha: String = Sha256::digest(&good).iter().map(|b| format!("{b:02x}")).collect();
@@ -185,7 +185,7 @@ mod tests {
 
     #[test]
     fn english_is_built_in_and_cannot_be_deleted() {
-        let dir = std::env::temp_dir().join(format!("dictate-builtin-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("TinyDictate-builtin-{}", std::process::id()));
         install_builtin(&dir).unwrap();
         assert!(ready(&dir, "en").is_some());
         assert!(delete(&dir, BUILTIN).is_err());
@@ -201,7 +201,7 @@ mod tests {
     #[ignore]
     fn every_language_exists_in_its_model() {
         let src = PathBuf::from(std::env::var("TINYASR_MODELS").unwrap());
-        let dir = std::env::temp_dir().join(format!("dictate-catalog-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("TinyDictate-catalog-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let mut bad = Vec::new();
         for (code, name, _) in LANGUAGES {

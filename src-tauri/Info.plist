@@ -3,11 +3,11 @@
 <plist version="1.0">
 <dict>
   <key>CFBundleIdentifier</key>
-  <string>dev.local.tinydictate</string>
+  <string>dev.local.TinyDictate</string>
   <key>CFBundleName</key>
   <string>TinyDictate</string>
   <key>CFBundleExecutable</key>
-  <string>tinydictate</string>
+  <string>TinyDictate</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>

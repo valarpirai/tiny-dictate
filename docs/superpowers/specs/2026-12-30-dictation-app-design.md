@@ -96,7 +96,7 @@ Start or stop, pick language, open History, open Settings, quit.
 
 - Newest first. Each row has the time, app name, window title and text.
 - Search by text or app. Copy a row. Delete a row. Clear all.
-- Rows are kept until you delete them. *(My call.)*
+- Rows are cleared after 30 days. You can delete them sooner.
 
 ## How a dictation runs
 

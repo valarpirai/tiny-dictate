@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 (cd src-tauri && cargo build --release)
 app=dist/TinyDictate.app/Contents
 mkdir -p "$app/MacOS"
-cp src-tauri/target/release/tinydictate "$app/MacOS/tinydictate"
+cp src-tauri/target/release/TinyDictate "$app/MacOS/TinyDictate"
 cp src-tauri/Info.plist "$app/Info.plist"
 codesign --force --sign "${SIGN_IDENTITY:--}" dist/TinyDictate.app
 echo "Built dist/TinyDictate.app"

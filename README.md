@@ -25,7 +25,7 @@ open dist/TinyDictate.app
 Sign every build this way. Grant the permissions once after the first signed build.
 
 The first build downloads the built-in model (about 35 MB).
-The bare binary is `src-tauri/target/release/tinydictate`. Run it from a terminal and
+The bare binary is `src-tauri/target/release/TinyDictate`. Run it from a terminal and
 macOS gives the permissions to the terminal. Use the app to give them to TinyDictate.
 
 ### If pasting stops after a rebuild
@@ -33,7 +33,7 @@ macOS gives the permissions to the terminal. Use the app to give them to TinyDic
 The build was not signed with the certificate. Quit the app, then:
 
 ```sh
-tccutil reset Accessibility dev.local.tinydictate
+tccutil reset Accessibility dev.local.TinyDictate
 ```
 
 Open the app and turn it on again under Privacy and Security, Accessibility.
@@ -53,8 +53,8 @@ Open the app and turn it on again under Privacy and Security, Accessibility.
 
 ## Where things are kept
 
-`~/Library/Application Support/dev.local.tinydictate` holds models, settings and history.
-History is not encrypted. Audio is never saved.
+`~/Library/Application Support/dev.local.TinyDictate` holds models, settings and history.
+History is cleared after 30 days. It is not encrypted. Audio is never saved.
 
 ## Change the window theme
 

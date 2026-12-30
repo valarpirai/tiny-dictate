@@ -3,6 +3,10 @@ name = "tinydictate"
 version = "0.1.0"
 edition = "2024"
 
+[[bin]]
+name = "TinyDictate"
+path = "src/main.rs"
+
 [lib]
 name = "tinydictate_lib"
 

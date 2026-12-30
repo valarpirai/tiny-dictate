@@ -30,7 +30,7 @@ mod tests {
     #[test]
     #[ignore]
     fn recognizes_speech_from_the_system_voice() {
-        let dir = std::env::temp_dir().join("dictate-e2e");
+        let dir = std::env::temp_dir().join("TinyDictate-e2e");
         std::fs::create_dir_all(&dir).unwrap();
         crate::models::download(&dir, "en", |_| {}).unwrap();
         let wav = dir.join("say.wav");

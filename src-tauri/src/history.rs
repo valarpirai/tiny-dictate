@@ -4,6 +4,8 @@ use rusqlite::{Connection, params};
 use serde::Serialize;
 use std::path::Path;
 
+/** Rows older than this are cleared, as an SQLite date offset. */
+const KEEP: &str = "-30 days";
 /** Most rows one listing returns. */
 const LIMIT: i64 = 500;
 
@@ -26,17 +28,27 @@ impl History {
     pub fn open(path: &Path) -> rusqlite::Result<History> {
         let c = Connection::open(path)?;
         c.execute_batch(
-            "CREATE TABLE IF NOT EXISTS entry (
+            "PRAGMA secure_delete = ON;
+            CREATE TABLE IF NOT EXISTS entry (
                 id INTEGER PRIMARY KEY,
                 time TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
                 app TEXT NOT NULL, title TEXT NOT NULL, language TEXT NOT NULL,
                 text TEXT NOT NULL, pasted INTEGER NOT NULL)",
         )?;
-        Ok(History(c))
+        let history = History(c);
+        history.expire()?;
+        Ok(history)
+    }
+
+    /** Clears rows past their age. Runs on every open, add and list, as the app can stay open for weeks. */
+    fn expire(&self) -> rusqlite::Result<()> {
+        let sql = "DELETE FROM entry WHERE time < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?1)";
+        self.0.execute(sql, [KEEP]).map(drop)
     }
 
     /** @param e the row to add; id and time are set by the database */
     pub fn add(&self, e: &Entry) -> rusqlite::Result<()> {
+        self.expire()?;
         self.0.execute(
             "INSERT INTO entry (app, title, language, text, pasted) VALUES (?1, ?2, ?3, ?4, ?5)",
             params![e.app, e.title, e.language, e.text, e.pasted],
@@ -46,6 +58,7 @@ impl History {
 
     /** @param query text to find in the dictation, app or title; empty for all @return newest first */
     pub fn list(&self, query: &str) -> rusqlite::Result<Vec<Entry>> {
+        self.expire()?;
         let mut s = self.0.prepare(
             "SELECT id, time, app, title, language, text, pasted FROM entry
              WHERE ?1 = '' OR instr(lower(text), lower(?1)) OR instr(lower(app), lower(?1))
@@ -98,6 +111,21 @@ mod tests {
         assert_eq!(h.list("").unwrap().len(), 1);
         h.clear().unwrap();
         assert!(h.list("").unwrap().is_empty());
+    }
+
+    #[test]
+    fn rows_older_than_30_days_are_cleared() {
+        let h = History::open(Path::new(":memory:")).unwrap();
+        for age in ["-31 days", "-29 days"] {
+            h.0.execute(
+                "INSERT INTO entry (time, app, title, language, text, pasted)
+                 VALUES (strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?1), 'A', '', 'en', ?1, 1)",
+                [age],
+            )
+            .unwrap();
+        }
+        let left = h.list("").unwrap();
+        assert_eq!((left.len(), left[0].text.as_str()), (1, "-29 days"));
     }
 
     #[test]

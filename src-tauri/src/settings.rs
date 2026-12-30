@@ -51,7 +51,7 @@ mod tests {
 
     #[test]
     fn round_trips_and_survives_a_broken_file() {
-        let dir = std::env::temp_dir().join(format!("dictate-settings-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("TinyDictate-settings-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         assert_eq!(Settings::load(&dir), Settings::default());
         let s = Settings { language: "de".into(), ..Default::default() };

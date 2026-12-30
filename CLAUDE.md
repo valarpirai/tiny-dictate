@@ -81,5 +81,6 @@ older and lacks custom words. Do not edit it.
 
 ## Where to look
 
+- `docs/architecture.md`: parts, threads and data flow.
 - `README.md`: signing certificate, permissions, data folder.
 - `docs/superpowers/specs/2026-12-30-dictation-app-design.md`: intended behavior.
