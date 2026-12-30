@@ -31,6 +31,11 @@ event.listen('status', ({ payload }) => {
   }
 });
 
+window.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  core.invoke('show_menu');
+});
+
 // A press that moves is a drag, one that does not is a click.
 let start = null;
 icon.addEventListener('mousedown', (e) => { if (e.button === 0) start = [e.screenX, e.screenY]; });

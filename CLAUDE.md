@@ -2,15 +2,15 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-tinydictate is a macOS (Apple silicon) dictation app: Rust, Tauri 2 and tinyasr.
+TinyDictate is a macOS (Apple silicon) dictation app: Rust, Tauri 2 and tinyasr.
 It records, recognizes on the machine and pastes into the front app.
 
 ## Commands
 
 ```sh
-./bundle.sh                      # release build, wrapped in dist/tinydictate.app
-open dist/tinydictate.app
-SIGN_IDENTITY="tinydictate Local" ./bundle.sh   # keeps macOS permissions across rebuilds
+./bundle.sh                      # release build, wrapped in dist/TinyDictate.app
+open dist/TinyDictate.app
+SIGN_IDENTITY="TinyDictate Local" ./bundle.sh   # keeps macOS permissions across rebuilds
 
 cd src-tauri                     # all cargo commands run here
 cargo test

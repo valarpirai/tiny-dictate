@@ -5,7 +5,7 @@
   <key>CFBundleIdentifier</key>
   <string>dev.local.tinydictate</string>
   <key>CFBundleName</key>
-  <string>tinydictate</string>
+  <string>TinyDictate</string>
   <key>CFBundleExecutable</key>
   <string>tinydictate</string>
   <key>CFBundlePackageType</key>
@@ -13,7 +13,7 @@
   <key>CFBundleShortVersionString</key>
   <string>0.1.0</string>
   <key>NSMicrophoneUsageDescription</key>
-  <string>tinydictate records your voice to turn it into text. The audio stays on this Mac.</string>
+  <string>TinyDictate records your voice to turn it into text. The audio stays on this Mac.</string>
   <key>LSUIElement</key>
   <true/>
 </dict>

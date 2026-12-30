@@ -159,6 +159,13 @@ fn toggle(s: State<Shared>) {
     let _ = s.tx.send(Msg::Toggle);
 }
 
+/** Shows the menu bar menu at the cursor. Its clicks reach the tray's menu handler. */
+#[tauri::command]
+fn show_menu(app: AppHandle, window: tauri::WebviewWindow) -> Result<(), String> {
+    let menu = menu(&app).map_err(|e| e.to_string())?;
+    window.popup_menu(&menu).map_err(|e| e.to_string())
+}
+
 /** Widens the overlay while the label shows. */
 #[tauri::command]
 fn set_expanded(app: AppHandle, expanded: bool) {
@@ -185,7 +192,7 @@ fn show_main(app: &AppHandle, tab: &str) {
         }
         None => {
             let url = WebviewUrl::App(format!("main.html#{tab}").into());
-            let Ok(w) = WebviewWindowBuilder::new(app, "main", url).title("tinydictate").inner_size(720.0, 620.0).build()
+            let Ok(w) = WebviewWindowBuilder::new(app, "main", url).title("TinyDictate").inner_size(720.0, 620.0).build()
             else {
                 return;
             };
@@ -217,7 +224,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
             &MenuItem::with_id(app, "history", "History", true, None::<&str>)?,
             &MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?,
             &PredefinedMenuItem::separator(app)?,
-            &MenuItem::with_id(app, "quit", "Quit tinydictate", true, None::<&str>)?,
+            &MenuItem::with_id(app, "quit", "Quit TinyDictate", true, None::<&str>)?,
         ],
     )
 }
@@ -245,7 +252,7 @@ fn on_menu(app: &AppHandle, id: &str) {
 /** Creates the floating icon. @param app the app @param at saved position in pixels */
 fn overlay(app: &AppHandle, at: Option<(i32, i32)>) -> tauri::Result<()> {
     let window = WebviewWindowBuilder::new(app, "overlay", WebviewUrl::App("overlay.html".into()))
-        .title("tinydictate")
+        .title("TinyDictate")
         .inner_size(ICON_SIZE.0, ICON_SIZE.1)
         .decorations(false)
         .transparent(true)
@@ -370,6 +377,7 @@ pub fn run() {
             history_clear,
             copy_text,
             toggle,
+            show_menu,
             set_expanded,
             open_accessibility_settings
         ])

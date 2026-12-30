@@ -1,4 +1,4 @@
-# tinydictate: a dictation app for macOS
+# TinyDictate: a dictation app for macOS
 
 This app turns speech into text and pastes it where you are working.
 It runs on your Mac. A small floating icon shows when it listens.
@@ -33,7 +33,7 @@ Speech recognition stays on the machine.
 ## Constraints
 
 - Rust and Tauri.
-- One self-contained binary. `tinydictate.app` wraps it for macOS permissions.
+- One self-contained binary. `TinyDictate.app` wraps it for macOS permissions.
 - macOS on Apple silicon. *(My call.)*
 - tinyasr does speech recognition. It is Apache-2.0 licensed.
 - One language per dictation. tinyasr cannot mix them.
@@ -65,6 +65,7 @@ You picked A.
 - The icon stays on top of other windows and on every desktop space.
 - You drag it where you like. It remembers the position.
 - Click starts. Click again stops.
+- Right-click opens the same menu as the menu bar.
 - The bars move with your voice.
 - A label beside the icon shows the status: Listening, Finishing, Pasted,
   Copied (not pasted), Skipped (password field), Cancelled or an error.

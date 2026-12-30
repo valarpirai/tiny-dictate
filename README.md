@@ -1,4 +1,4 @@
-# tinydictate
+# TinyDictate
 
 This app turns speech into text on your Mac and pastes it where you are working.
 It is one binary. The English model is inside it.
@@ -9,22 +9,22 @@ You need Rust 1.91 or newer and the Xcode command line tools.
 
 ```sh
 ./bundle.sh
-open dist/tinydictate.app
+open dist/TinyDictate.app
 ```
 
 The first build downloads the built-in model (about 35 MB).
 The bare binary is `src-tauri/target/release/tinydictate`. Run it from a terminal and
-macOS gives the permissions to the terminal. Use the app to give them to tinydictate.
+macOS gives the permissions to the terminal. Use the app to give them to TinyDictate.
 
 ## Keep permissions across rebuilds
 
 macOS ties permissions to the signature. Without a certificate, each rebuild loses them.
 
 1. Open Keychain Access, then Certificate Assistant, then Create a Certificate.
-2. Name it `tinydictate Local`. Type: Self Signed Root. Certificate type: Code Signing.
-3. Build with `SIGN_IDENTITY="tinydictate Local" ./bundle.sh`.
+2. Name it `TinyDictate Local`. Type: Self Signed Root. Certificate type: Code Signing.
+3. Build with `SIGN_IDENTITY="TinyDictate Local" ./bundle.sh`.
 
-After a rebuild without it, remove tinydictate from the Accessibility list and add it again.
+After a rebuild without it, remove TinyDictate from the Accessibility list and add it again.
 
 ## Permissions
 
@@ -36,7 +36,7 @@ After a rebuild without it, remove tinydictate from the Accessibility list and a
 - Tap **right Option** to start. Tap again to stop. Or click the floating icon.
 - Press **Esc** while listening or finishing to cancel. Nothing is pasted or saved.
 - Drag the icon to move it.
-- The menu bar icon opens History and Settings.
+- The menu bar icon opens History and Settings. So does a right-click on the floating icon.
 - Settings downloads and deletes language models and picks the default language.
 
 ## Where things are kept
