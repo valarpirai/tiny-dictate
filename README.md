@@ -50,6 +50,22 @@ Open the app and turn it on again under Privacy and Security, Accessibility.
 - Drag the icon to move it.
 - The menu bar icon opens History and Settings. So does a right-click on the floating icon.
 - Settings downloads and deletes language models and picks the default language.
+- If no text box is focused, the text is **Discarded**. It stays in History.
+
+## Voice commands
+
+Start a dictation with "Jarvis" to run a command.
+
+| Say | What happens |
+|---|---|
+| "Jarvis, open Chrome" or "switch to Chrome" | Opens the app |
+| "Jarvis, open YouTube" | Opens youtube, google, gmail or github |
+| "Jarvis, goto google.com" | Opens the address |
+| "Jarvis, switch to first tab" (to eighth, or last) | Sends Cmd+1 to Cmd+9 |
+| "Jarvis, goto next screen" | Moves to the next desktop space |
+
+Tab and screen commands need Accessibility. The next screen command needs the
+Mission Control shortcut Ctrl+Right to be on. A password field runs no command.
 
 ## Where things are kept
 

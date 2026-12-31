@@ -47,6 +47,7 @@ All Rust is in `src-tauri/src/`.
 | `resample.rs` | Mixes to mono and resamples to 16 kHz |
 | `recognizer.rs` | Loads the models for a language |
 | `transcript.rs` | Turns recognizer events into text |
+| `command.rs` | Turns a "Jarvis" transcript into a command |
 | `models.rs` | Unpacks, downloads, checks, lists and deletes models |
 | `catalog.rs` | Generated list of languages, files and checksums |
 | `macos.rs` | Every direct macOS call |
@@ -80,8 +81,10 @@ Work arrives as messages: `Toggle`, `Cancel`, `Audio`, `MicLost`, `Preload`.
 | Case | Result |
 |---|---|
 | Nothing said | Nothing |
-| Password field or secure input | No paste, no history |
+| Password field or secure input | No paste, no command, no history |
+| Starts with "Jarvis" | The command runs, saved as not pasted |
 | No Accessibility | Text left on the clipboard, saved as not pasted |
+| No text box focused | Discarded, saved as not pasted |
 | Otherwise | Pasted and saved |
 
 **Esc** cancels while listening or finishing.
@@ -94,7 +97,7 @@ something else wrote to the clipboard in the meantime.
 
 The worker sends a `Status` with a state, text and loudness. The overlay draws it.
 The states are `idle`, `listening`, `finishing`, `pasted`, `copied`, `skipped`,
-`cancelled` and `error`.
+`discarded`, `done`, `unknown`, `cancelled` and `error`.
 
 The pages call Rust commands for settings, models and history.
 Rust sends `changed`, `progress` and `tab` events back.

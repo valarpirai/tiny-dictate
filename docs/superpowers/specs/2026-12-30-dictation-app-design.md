@@ -21,7 +21,9 @@ Speech recognition stays on the machine.
 - Windows, Linux or mobile.
 - Accounts or cloud sync.
 - Transcribing audio files or recording meetings.
-- Hold-to-talk, voice commands, automatic language detection. These may come later.
+- Hold-to-talk, automatic language detection. These may come later.
+
+Voice commands are described in `2026-12-31-voice-commands-design.md`.
 
 ## This app fails if
 
