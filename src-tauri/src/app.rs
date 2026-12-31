@@ -347,7 +347,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         history,
         tx: tx.clone(),
         status: Box::new(move |s: Status| {
-            if matches!(s.state, "pasted" | "copied") {
+            if matches!(s.state, "pasted" | "copied" | "discarded" | "done" | "unknown" | "error") {
                 let _ = status.emit_to("main", "changed", ());
             }
             let _ = status.emit_to("overlay", "status", s);

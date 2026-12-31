@@ -1,5 +1,6 @@
 //! The worker thread that records, recognizes and delivers one dictation at a time.
 
+use crate::command::{self, Command, Parsed};
 use crate::history::{Entry, History};
 use crate::settings::Settings;
 use crate::transcript::Transcript;
@@ -27,7 +28,7 @@ pub enum Msg {
 /** What the label shows. */
 #[derive(Clone, Debug, Serialize)]
 pub struct Status {
-    /** idle, listening, finishing, pasted, copied, skipped, cancelled or error. */
+    /** idle, listening, finishing, pasted, copied, skipped, discarded, done, unknown, cancelled or error. */
     pub state: &'static str,
     pub text: String,
     /** Loudness from 0 to 1. */
@@ -40,15 +41,43 @@ pub enum Outcome {
     SkipSecure,
     CopyOnly,
     Paste,
+    /** The text starts with the wake word. */
+    Run,
+    /** No text box is focused. */
+    Discard,
 }
 
-/** @param text the transcript @param secure secure input is on @param trusted Accessibility granted */
-pub fn decide(text: &str, secure: bool, trusted: bool) -> Outcome {
-    match (text.is_empty(), secure, trusted) {
-        (true, _, _) => Outcome::Nothing,
-        (_, true, _) => Outcome::SkipSecure,
-        (_, _, false) => Outcome::CopyOnly,
-        _ => Outcome::Paste,
+/** Focused element roles that take no typing. */
+const NOT_FOR_TYPING: [&str; 10] = [
+    "AXButton",
+    "AXList",
+    "AXTable",
+    "AXOutline",
+    "AXImage",
+    "AXMenuItem",
+    "AXCheckBox",
+    "AXStaticText",
+    "AXScrollArea",
+    "AXWebArea",
+];
+
+/**
+ * @param text the transcript @param secure secure input is on @param trusted Accessibility granted
+ * @param role role of the focused element, if the app reports one
+ */
+pub fn decide(text: &str, secure: bool, trusted: bool, role: Option<&str>) -> Outcome {
+    if text.is_empty() {
+        Outcome::Nothing
+    } else if secure {
+        Outcome::SkipSecure
+    } else if command::is_command(text) {
+        Outcome::Run
+    } else if !trusted {
+        Outcome::CopyOnly
+    } else if role.is_some_and(|r| NOT_FOR_TYPING.contains(&r)) {
+        Outcome::Discard
+    } else {
+        Outcome::Paste
     }
 }
 
@@ -125,7 +154,9 @@ impl Worker {
         self.show("listening", "", 0.0);
         let models = self.load(&settings.language, cache)?;
         let mut session = Session::new(models, &settings.language, Default::default())?;
-        let words: Vec<&str> = settings.custom_words.lines().map(str::trim).filter(|w| !w.is_empty()).collect();
+        let mut words: Vec<&str> =
+            settings.custom_words.lines().map(str::trim).filter(|w| !w.is_empty()).collect();
+        words.push(command::WAKE_WORD);
         session.set_context_phrases(&words, DEFAULT_CONTEXT_SCORE);
 
         let mut transcript = Transcript::default();
@@ -154,10 +185,12 @@ impl Worker {
         self.deliver(transcript.text(), &settings.language)
     }
 
-    /** Pastes or copies the text and records it. @param text the transcript @param language its code */
+    /** Runs, pastes, copies or discards the text and records it. @param text the transcript @param language its code */
     fn deliver(&self, text: String, language: &str) -> Result<(), String> {
-        let outcome = decide(&text, macos::secure_input(), macos::trusted(false));
-        let pasted = match outcome {
+        let trusted = macos::trusted(false);
+        let role = if trusted { macos::focused_role() } else { None };
+        let outcome = decide(&text, macos::secure_input(), trusted, role.as_deref());
+        match outcome {
             Outcome::Nothing => {
                 self.show("idle", "", 0.0);
                 return Ok(());
@@ -166,29 +199,70 @@ impl Worker {
                 self.show("skipped", "Password field", 0.0);
                 return Ok(());
             }
-            Outcome::CopyOnly => false,
-            Outcome::Paste => true,
-        };
+            _ => {}
+        }
+        let pasted = outcome == Outcome::Paste;
         let (app, title) = macos::front_app();
         let entry =
             Entry { app, title, language: language.into(), text: text.clone(), pasted, ..Default::default() };
-        let saved = self.history.lock().unwrap().add(&entry);
+        let saved = self.history.lock().unwrap().add(&entry).map_err(|e| format!("could not save history: {e}"));
 
         let pb = NSPasteboard::generalPasteboard();
-        if pasted {
-            let before = macos::save_clipboard(&pb);
-            let ours = macos::write_clipboard(&pb, &text);
-            macos::send_paste()?;
-            std::thread::sleep(PASTE_WAIT);
-            macos::restore_clipboard(&pb, before, ours);
-        } else {
-            macos::write_clipboard(&pb, &text);
+        match outcome {
+            Outcome::Run => {
+                self.run_command(&text, trusted)?;
+                saved?;
+            }
+            Outcome::Discard => {
+                saved?;
+                self.show("discarded", "No text box focused", 0.0);
+            }
+            Outcome::Paste => {
+                let before = macos::save_clipboard(&pb);
+                let ours = macos::write_clipboard(&pb, &text);
+                macos::send_paste()?;
+                std::thread::sleep(PASTE_WAIT);
+                macos::restore_clipboard(&pb, before, ours);
+                saved?;
+                self.show("pasted", "", 0.0);
+            }
+            _ => {
+                macos::write_clipboard(&pb, &text);
+                saved?;
+                self.show("copied", "Allow Accessibility to paste", 0.0);
+            }
         }
-        saved.map_err(|e| format!("could not save history: {e}"))?;
-        match pasted {
-            true => self.show("pasted", "", 0.0),
-            false => self.show("copied", "Allow Accessibility to paste", 0.0),
+        Ok(())
+    }
+
+    /** @param text a transcript starting with the wake word @param trusted Accessibility granted */
+    fn run_command(&self, text: &str, trusted: bool) -> Result<(), String> {
+        let Parsed::Run(command) = command::parse(text, &macos::installed_apps()) else {
+            self.show("unknown", text, 0.0);
+            return Ok(());
+        };
+        if !trusted && matches!(command, Command::Tab(_) | Command::NextScreen) {
+            return Err("Allow Accessibility to send keys".into());
         }
+        let done = match command {
+            Command::OpenApp(name) => {
+                macos::open(&["-a", &name])?;
+                format!("Opened {name}")
+            }
+            Command::OpenUrl(url) => {
+                macos::open(&[&url])?;
+                format!("Opened {url}")
+            }
+            Command::Tab(n) => {
+                macos::send_tab(n)?;
+                if n == 9 { "Last tab".into() } else { format!("Tab {n}") }
+            }
+            Command::NextScreen => {
+                macos::send_next_screen()?;
+                "Next screen".into()
+            }
+        };
+        self.show("done", done, 0.0);
         Ok(())
     }
 }
@@ -212,10 +286,19 @@ mod tests {
 
     #[test]
     fn nothing_said_or_a_password_field_delivers_nothing() {
-        assert_eq!(decide("", false, true), Outcome::Nothing);
-        assert_eq!(decide("secret", true, true), Outcome::SkipSecure);
-        assert_eq!(decide("secret", true, false), Outcome::SkipSecure);
-        assert_eq!(decide("hi", false, false), Outcome::CopyOnly);
-        assert_eq!(decide("hi", false, true), Outcome::Paste);
+        assert_eq!(decide("", false, true, None), Outcome::Nothing);
+        assert_eq!(decide("secret", true, true, None), Outcome::SkipSecure);
+        assert_eq!(decide("Jarvis open Chrome", true, true, None), Outcome::SkipSecure);
+    }
+
+    #[test]
+    fn commands_paste_copy_or_discard() {
+        assert_eq!(decide("Jarvis, open Chrome.", false, false, Some("AXButton")), Outcome::Run);
+        assert_eq!(decide("hi", false, false, Some("AXButton")), Outcome::CopyOnly);
+        assert_eq!(decide("hi", false, true, Some("AXButton")), Outcome::Discard);
+        assert_eq!(decide("hi", false, true, Some("AXWebArea")), Outcome::Discard);
+        assert_eq!(decide("hi", false, true, Some("AXTextArea")), Outcome::Paste);
+        assert_eq!(decide("hi", false, true, Some("AXGroup")), Outcome::Paste);
+        assert_eq!(decide("hi", false, true, None), Outcome::Paste);
     }
 }

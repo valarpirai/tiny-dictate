@@ -2,6 +2,7 @@ const { core, event, window: tauriWindow } = window.__TAURI__;
 const NAMES = {
   listening: 'Listening', finishing: 'Finishing', pasted: 'Pasted',
   copied: 'Copied (not pasted)', skipped: 'Skipped', cancelled: 'Cancelled', error: 'Error',
+  done: 'Done', discarded: 'Discarded', unknown: 'Unknown command',
 };
 const icon = document.getElementById('icon');
 const label = document.getElementById('label');
