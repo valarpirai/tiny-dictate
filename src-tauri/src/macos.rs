@@ -2,7 +2,7 @@
 
 use crate::tap::{Key, TapDetector};
 use block2::RcBlock;
-use core_foundation::base::{CFRelease, CFTypeRef, TCFType};
+use core_foundation::base::{CFRelease, CFType, CFTypeRef, TCFType};
 use core_foundation::boolean::CFBoolean;
 use core_foundation::dictionary::{CFDictionary, CFDictionaryRef};
 use core_foundation::string::{CFString, CFStringRef};
@@ -26,6 +26,9 @@ const RIGHT_OPTION_KEY: u16 = 61;
 const LEFT_OPTION_BIT: usize = 0x20;
 const RIGHT_OPTION_BIT: usize = 0x40;
 const V_KEY: u16 = 9;
+const RIGHT_ARROW_KEY: u16 = 124;
+/** Key codes of the digits 1 to 9. */
+const DIGIT_KEYS: [u16; 9] = [18, 19, 20, 21, 23, 22, 26, 28, 25];
 const ESCAPE_KEY: u16 = 53;
 
 #[link(name = "Carbon", kind = "framework")]
@@ -73,26 +76,37 @@ fn attribute(element: CFTypeRef, name: &str) -> Option<CFTypeRef> {
     (status == 0 && !value.is_null()).then_some(value)
 }
 
-/** @param pid a process @return the title of its focused window */
-fn window_title(pid: i32) -> Option<String> {
+/** @param element an accessibility element @param name attribute name @return the value as a string */
+fn string_attribute(element: CFTypeRef, name: &str) -> Option<String> {
+    let value = unsafe { CFType::wrap_under_create_rule(attribute(element, name)?) };
+    value.downcast::<CFString>().map(|s| s.to_string())
+}
+
+/** @param pid a process @param child an element attribute of the app @param name @return name of that element */
+fn child_string(pid: i32, child: &str, name: &str) -> Option<String> {
     let app = unsafe { AXUIElementCreateApplication(pid) };
     if app.is_null() {
         return None;
     }
-    let window = attribute(app, "AXFocusedWindow");
+    let element = attribute(app, child);
     unsafe { CFRelease(app) };
-    let window = window?;
-    let title = attribute(window, "AXTitle");
-    unsafe { CFRelease(window) };
-    let title = unsafe { core_foundation::base::CFType::wrap_under_create_rule(title?) };
-    title.downcast::<CFString>().map(|s| s.to_string())
+    let element = element?;
+    let value = string_attribute(element, name);
+    unsafe { CFRelease(element) };
+    value
+}
+
+/** @return the accessibility role of the focused element in the front app */
+pub fn focused_role() -> Option<String> {
+    let app = NSWorkspace::sharedWorkspace().frontmostApplication()?;
+    child_string(app.processIdentifier(), "AXFocusedUIElement", "AXRole")
 }
 
 /** @return the name of the app in front and the title of its window, empty when unknown */
 pub fn front_app() -> (String, String) {
     let Some(app) = NSWorkspace::sharedWorkspace().frontmostApplication() else { return Default::default() };
     let name = app.localizedName().map(|s| s.to_string()).unwrap_or_default();
-    (name, window_title(app.processIdentifier()).unwrap_or_default())
+    (name, child_string(app.processIdentifier(), "AXFocusedWindow", "AXTitle").unwrap_or_default())
 }
 
 /** Everything on a clipboard: for each item, its types and bytes. */
@@ -141,14 +155,60 @@ pub fn restore_clipboard(pb: &NSPasteboard, saved: Saved, expected: isize) {
     }
 }
 
-/** Sends Command+V to the app in front. */
-pub fn send_paste() -> Result<(), String> {
-    let failed = |_| "could not send the paste keystroke".to_string();
+/** @param code a virtual key @param flags held modifiers */
+fn send_key(code: u16, flags: CGEventFlags) -> Result<(), String> {
+    let failed = |_| "could not send the keystroke".to_string();
     let source = CGEventSource::new(CGEventSourceStateID::HIDSystemState).map_err(failed)?;
     for down in [true, false] {
-        let event = CGEvent::new_keyboard_event(source.clone(), V_KEY, down).map_err(failed)?;
-        event.set_flags(CGEventFlags::CGEventFlagCommand);
+        let event = CGEvent::new_keyboard_event(source.clone(), code, down).map_err(failed)?;
+        event.set_flags(flags);
         event.post(CGEventTapLocation::HID);
+    }
+    Ok(())
+}
+
+/** Sends Command+V to the app in front. */
+pub fn send_paste() -> Result<(), String> {
+    send_key(V_KEY, CGEventFlags::CGEventFlagCommand)
+}
+
+/** Sends Command+digit to the app in front. @param n 1 to 9 */
+pub fn send_tab(n: u8) -> Result<(), String> {
+    let code = DIGIT_KEYS.get(usize::from(n).wrapping_sub(1)).ok_or("no such tab")?;
+    send_key(*code, CGEventFlags::CGEventFlagCommand)
+}
+
+/** Sends Control+Right, which moves to the next desktop space. */
+pub fn send_next_screen() -> Result<(), String> {
+    let flags = CGEventFlags::CGEventFlagControl
+        | CGEventFlags::CGEventFlagSecondaryFn
+        | CGEventFlags::CGEventFlagNumericPad;
+    send_key(RIGHT_ARROW_KEY, flags)
+}
+
+/** @return the names of installed apps, without the .app suffix */
+pub fn installed_apps() -> Vec<String> {
+    let home = std::env::var("HOME").unwrap_or_default();
+    let folders = [
+        "/Applications".to_string(),
+        "/System/Applications".to_string(),
+        "/System/Applications/Utilities".to_string(),
+        format!("{home}/Applications"),
+    ];
+    let found = folders
+        .iter()
+        .filter_map(|dir| std::fs::read_dir(dir).ok())
+        .flatten()
+        .filter_map(|entry| entry.ok()?.file_name().to_str()?.strip_suffix(".app").map(String::from));
+    // Finder lives outside those folders.
+    found.chain(["Finder".to_string()]).collect()
+}
+
+/** @param args arguments for the macOS open command, passed without a shell */
+pub fn open(args: &[&str]) -> Result<(), String> {
+    let status = std::process::Command::new("/usr/bin/open").args(args).status().map_err(|e| e.to_string())?;
+    if !status.success() {
+        return Err(format!("could not open {}", args.last().unwrap_or(&"")));
     }
     Ok(())
 }
@@ -243,5 +303,13 @@ mod tests {
         write_clipboard(&pb, "copied meanwhile");
         restore_clipboard(&pb, saved, ours);
         assert_eq!(read(&pb).as_deref(), Some("copied meanwhile"));
+    }
+
+    #[test]
+    fn finds_installed_apps() {
+        let apps = installed_apps();
+        for name in ["Safari", "Terminal", "Finder"] {
+            assert!(apps.iter().any(|a| a == name), "{name}");
+        }
     }
 }
