@@ -1,6 +1,7 @@
 pub mod app;
 pub mod audio;
 pub mod catalog;
+pub mod command;
 pub mod dictation;
 pub mod history;
 pub mod macos;
